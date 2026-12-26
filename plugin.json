@@ -1,0 +1,10 @@
+{
+  "name": "Decky OpenCode LAN",
+  "author": "RCompanyX",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["opencode", "network"],
+    "description": "Manage a dedicated OpenCode server and open it on your phone."
+  }
+}
