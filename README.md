@@ -84,10 +84,11 @@ No usa las sesiones ni las credenciales de la instalación normal:
 python3 tests/opencode_smoke.py /ruta/al/binario/opencode
 ```
 
-**Pendiente en hardware:** instalar en una Steam Deck y comprobar la versión
-de Decky y SteamOS, navegación con mando, cámara y navegador de Android/iOS,
-proveedores conectados en la consola, suspensión, cambio de Wi-Fi y convivencia
-con la TUI real. La prueba local con dos instancias no sustituye esa validación.
+**Comprobado en hardware:** el usuario confirmó que OpenCode Web abre al
+escanear el QR en una Steam Deck con SteamOS 3.9.10, Decky 4.0.0 y OpenCode 2.4.4.
+Queda por comprobar la navegación completa con mando, Android e iOS por
+separado, los proveedores conectados en la consola, la suspensión, el cambio
+de Wi-Fi y la convivencia con la TUI real.
 
 ## Referencias
 

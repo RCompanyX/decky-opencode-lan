@@ -46,7 +46,7 @@ function SettingsPanel({ settings, save }: {
           value={port} disabled={saving} onChange={(event) => setPort(event.target.value)} />
       </PanelSectionRow>
       <PanelSectionRow>
-        <ButtonItem disabled={saving || !validPort || !validPath} onClick={async () => {
+        <ButtonItem layout="below" disabled={saving || !validPort || !validPath} onClick={async () => {
           setSaving(true);
           try {
             await save(binary, Number(port));
@@ -150,7 +150,7 @@ function Panel() {
 
   return (
     <>
-      <PanelSection title="OpenCode en la red local">
+      <PanelSection title="Servidor local">
         <PanelSectionRow>
           <div role="status" aria-busy={busy}>{status ? STATE_TEXT[status.state] : "Consultando el servidor…"}
             {status?.version && ` · OpenCode ${status.version}`}</div>
@@ -158,7 +158,7 @@ function Panel() {
         {status?.message && <PanelSectionRow><div>{status.message}</div></PanelSectionRow>}
         {!status?.managed && (
           <PanelSectionRow>
-            <DropdownItem label="Dirección de escucha" strDefaultLabel="Selecciona una red"
+            <DropdownItem layout="below" label="Dirección de escucha" strDefaultLabel="Selecciona una red"
               disabled={busy || !status?.addresses.length}
               rgOptions={(status?.addresses ?? []).map((item) => ({
                 data: addressKey(item), label: `${item.interface} · ${item.ip}`,
@@ -190,7 +190,7 @@ function Panel() {
           <>
             <PanelSectionRow><div>{url}</div></PanelSectionRow>
             <PanelSectionRow>
-              <ButtonItem disabled={busy} onClick={() => void perform(async () => {
+              <ButtonItem layout="below" disabled={busy} onClick={() => void perform(async () => {
                 setPairing(null);
                 setManual(null);
                 setPassword(null);
@@ -199,13 +199,14 @@ function Panel() {
                   setNow(Date.now());
                   setPairing(link);
                 }
-              })}>{qr ? "Generar otro QR" : "Generar QR de acceso"}</ButtonItem>
+              })}>{qr ? "Renovar QR" : "Generar QR"}</ButtonItem>
             </PanelSectionRow>
             {(qr || showManual) && (
               <PanelSectionRow>
-                <div style={{ textAlign: "center" }}>
+                <div style={{ width: "100%", textAlign: "center" }}>
                   <QRCodeSVG value={qr?.url ?? url} title="Código QR de OpenCode Web"
-                    size={208} marginSize={4} level="M" />
+                    size={208} marginSize={4} level="M"
+                    style={{ display: "block", maxWidth: "100%", height: "auto", margin: "0 auto 8px" }} />
                   <div>{qr
                     ? `Un solo uso · caduca en ${Math.ceil((qr.expiresAt - now) / 1000)} s`
                     : "Abre OpenCode Web con inicio de sesión manual."}</div>
@@ -213,30 +214,35 @@ function Panel() {
               </PanelSectionRow>
             )}
             <PanelSectionRow>
-              <ButtonItem disabled={busy} onClick={() => {
+              <ButtonItem layout="below" disabled={busy} onClick={() => {
                 setPairing(null);
                 setPassword(null);
                 setManual(showManual ? null : instance);
-              }}>{showManual ? "Ocultar acceso manual" : "Mostrar acceso manual"}</ButtonItem>
+              }}>{showManual ? "Ocultar acceso manual" : "Acceso manual"}</ButtonItem>
             </PanelSectionRow>
             {showManual && (
-              <PanelSectionRow>
-                <ButtonItem disabled={busy} onClick={() => void perform(async () => {
-                  if (password?.instance === instance) {
-                    setPassword(null);
-                  } else {
-                    const value = await result(revealPassword(instance));
-                    if (live.current) setPassword({ value, instance });
-                  }
-                })}>{password?.instance === instance ? "Ocultar contraseña" : "Revelar contraseña (usuario: opencode)"}</ButtonItem>
-                {password?.instance === instance && <div style={{ overflowWrap: "anywhere" }}>{password.value}</div>}
-              </PanelSectionRow>
+              <>
+                <PanelSectionRow><div>Usuario: <code>opencode</code></div></PanelSectionRow>
+                <PanelSectionRow>
+                  <ButtonItem layout="below" disabled={busy} onClick={() => void perform(async () => {
+                    if (password?.instance === instance) {
+                      setPassword(null);
+                    } else {
+                      const value = await result(revealPassword(instance));
+                      if (live.current) setPassword({ value, instance });
+                    }
+                  })}>{password?.instance === instance ? "Ocultar contraseña" : "Revelar contraseña"}</ButtonItem>
+                </PanelSectionRow>
+                {password?.instance === instance && (
+                  <PanelSectionRow><div style={{ overflowWrap: "anywhere" }}>{password.value}</div></PanelSectionRow>
+                )}
+              </>
             )}
           </>
         )}
         {error && <PanelSectionRow><div role="alert">{error}</div></PanelSectionRow>}
         <PanelSectionRow>
-          <ButtonItem disabled={busy || !status || status.managed || status.state === "unknown"}
+          <ButtonItem layout="below" disabled={busy || !status || status.managed || status.state === "unknown"}
             onClick={() => void perform(async () => {
               const next = settings ? null : await result(getSettings());
               if (live.current) setSettings(next);
@@ -258,7 +264,7 @@ function Content() {
 
 export default definePlugin(() => ({
   name: "Decky OpenCode LAN",
-  titleView: <>Decky OpenCode LAN</>,
+  titleView: <>OpenCode LAN</>,
   content: <Content />,
   icon: <span aria-hidden="true">⌁</span>,
 }));

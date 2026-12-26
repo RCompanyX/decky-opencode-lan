@@ -1,6 +1,6 @@
 {
   "name": "decky-opencode-lan",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Control independiente de OpenCode Web en Decky Loader",
   "type": "module",
   "author": "RCompanyX",
