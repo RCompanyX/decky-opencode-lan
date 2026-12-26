@@ -1,30 +1,30 @@
-# Avisos de terceros
+# Third-party notices
 
 ## Decky Plugin Template
 
-La infraestructura de compilación y el manifiesto se adaptaron a partir del
+The build setup and manifest were adapted from
 [commit `b75c4e9`](https://github.com/SteamDeckHomebrew/decky-plugin-template/tree/b75c4e98065dd05e8edf29b38c5b8766bdf1687d).
-Su licencia BSD-3-Clause íntegra se conserva al final de [LICENSE](LICENSE).
+Its complete BSD-3-Clause license is reproduced at the end of [LICENSE](LICENSE).
 
 ## @decky/api 1.1.3
 
-Biblioteca de SteamDeckHomebrew Team, bajo LGPL 2.1. `dist/index.js` enlaza
-el código de la biblioteca sin modificar su fuente. El ZIP incluye la licencia
-y el código fuente correspondiente de la biblioteca en `licenses/decky-api/`,
-junto con el código del plugin y la configuración de compilación en la raíz.
-El código del plugin sigue bajo BSD-3-Clause. Se permite modificar el ZIP para
-uso propio y realizar ingeniería inversa para depurar modificaciones a la
-biblioteca LGPL.
+This library is maintained by the SteamDeckHomebrew Team and licensed under
+LGPL 2.1. `dist/index.js` links the library code without modifying its source.
+The ZIP includes the library license and corresponding source code in
+`licenses/decky-api/`, along with the plugin code and build configuration at
+the root. The plugin code remains under BSD-3-Clause. You may modify the ZIP
+for your own use and reverse engineer it to debug modifications to the LGPL
+library.
 
-[Fuente exacta de @decky/api](https://github.com/SteamDeckHomebrew/loader-api/tree/d1b7f16070777a0ada939cbacd3606eeba0574f5)
-y [paquete de npm](https://registry.npmjs.org/@decky/api/-/api-1.1.3.tgz).
-Para recompilar el plugin con una versión modificada, consulta el apartado de
-compilación del README.
+[Exact @decky/api source revision](https://github.com/SteamDeckHomebrew/loader-api/tree/d1b7f16070777a0ada939cbacd3606eeba0574f5)
+and [npm package](https://registry.npmjs.org/@decky/api/-/api-1.1.3.tgz).
+See the build instructions in the README to rebuild the plugin with a
+modified version.
 
 ## qrcode.react 4.2.0
 
-[Fuente](https://github.com/zpao/qrcode.react/tree/v4.2.0).
-Se compila dentro de `dist/index.js`. Incluye el generador de Project Nayuki.
+[Source](https://github.com/zpao/qrcode.react/tree/v4.2.0).
+Bundled into `dist/index.js`. It includes Project Nayuki's QR code generator.
 
 ```text
 ISC License
@@ -72,5 +72,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-React, React DOM y `@decky/ui` los proporciona el entorno de Decky/Steam en
-ejecución. OpenCode se instala por separado. Ninguno se redistribuye en el ZIP.
+The Decky/Steam environment provides React, React DOM, and `@decky/ui` at
+runtime. OpenCode is installed separately. None of these are redistributed in
+the ZIP.

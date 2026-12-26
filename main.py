@@ -22,7 +22,7 @@ class Plugin:
         self.monitor = None
         self.lock_file = None
         self.closing = False
-        self.problem = "Preparando el backend de Decky."
+        self.problem = "Starting the Decky backend."
         try:
             home, env = user_environment()
             settings = Path(os.environ["DECKY_PLUGIN_SETTINGS_DIR"])
@@ -32,7 +32,7 @@ class Plugin:
             try:
                 fcntl.flock(self.lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as error:
-                raise UserError("Otra instancia del backend ya gestiona OpenCode.") from error
+                raise UserError("Another instance of the plugin backend is already managing OpenCode.") from error
             server = Server(home=home, env=env, settings=settings, runtime=runtime)
             await server.initialize()
             self.server = server
@@ -43,7 +43,7 @@ class Plugin:
         except UserError as error:
             self.problem = str(error)
         except (OSError, ValueError, KeyError, TypeError):
-            self.problem = "No se pudieron cargar los datos privados del plugin."
+            self.problem = "Could not load the plugin's private data."
         if self.server is None and self.lock_file:
             self.lock_file.close()
             self.lock_file = None
@@ -55,7 +55,7 @@ class Plugin:
                 await self.server.refresh()
             except (UserError, OSError):
                 self.server.state = "error"
-                self.server.message = "No se pudo verificar el proceso de OpenCode."
+                self.server.message = "Could not verify the OpenCode process."
 
     async def _unload(self):
         self.closing = True
@@ -82,14 +82,14 @@ class Plugin:
         server = getattr(self, "server", None)
         if server is None:
             return {
-                "state": "unknown", "message": getattr(self, "problem", "Preparando el backend de Decky."),
+                "state": "unknown", "message": getattr(self, "problem", "Starting the Decky backend."),
                 "addresses": [], "managed": False, "version": None, "url": None, "instance": None,
             }
         return server.status()
 
     async def get_settings(self):
         if getattr(self, "server", None) is None:
-            return {"ok": False, "message": "El backend todavía no está disponible."}
+            return {"ok": False, "message": "The backend is not available yet."}
         return {"ok": True, "value": self.server.settings}
 
     async def update_settings(self, binary, port):
@@ -109,13 +109,13 @@ class Plugin:
 
     async def _action(self, action, *args):
         if getattr(self, "server", None) is None or self.closing:
-            return {"ok": False, "message": "El backend de OpenCode no está disponible."}
+            return {"ok": False, "message": "The OpenCode backend is not available."}
         if not isinstance(action, str) or action not in ACTIONS:
-            return {"ok": False, "message": "Acción desconocida."}
+            return {"ok": False, "message": "Unknown action."}
         try:
             value = await ACTIONS[action](self.server, *args)
             return {"ok": True, "value": value}
         except UserError as error:
             return {"ok": False, "message": str(error)}
         except (OSError, TimeoutError, TypeError, ValueError):
-            return {"ok": False, "message": "La operación no pudo completarse. Revisa la red y OpenCode."}
+            return {"ok": False, "message": "Could not complete the operation. Check your network and OpenCode."}

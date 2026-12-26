@@ -12,18 +12,18 @@ import type { Pairing, Settings, State, Status } from "./api";
 import { addressKey, selectedAddress, visiblePairing } from "./panel-state.mjs";
 
 const STATE_TEXT: Record<State, string> = {
-  unknown: "Sin confirmar",
-  not_installed: "OpenCode no encontrado",
-  unsupported: "Versión no compatible",
-  stopped: "Apagado",
-  starting: "Iniciando",
-  running: "En ejecución",
-  stopping: "Deteniendo",
+  unknown: "Unknown",
+  not_installed: "OpenCode not found",
+  unsupported: "Unsupported version",
+  stopped: "Stopped",
+  starting: "Starting",
+  running: "Running",
+  stopping: "Stopping",
   error: "Error",
 };
 
 function message(error: unknown) {
-  return error instanceof Error ? error.message : "No se pudo completar la operación.";
+  return error instanceof Error ? error.message : "Could not complete the operation.";
 }
 
 function SettingsPanel({ settings, save }: {
@@ -36,13 +36,13 @@ function SettingsPanel({ settings, save }: {
   const validPort = /^\d{4,5}$/.test(port) && Number(port) >= 1024 && Number(port) <= 65535;
   const validPath = binary.length <= 4096 && (binary === "" || binary.startsWith("/"));
   return (
-    <PanelSection title="Configuración">
+    <PanelSection title="Settings">
       <PanelSectionRow>
-        <TextField label="Ruta a OpenCode" description="Vacía para autodetectar"
+        <TextField label="OpenCode path" description="Leave blank to auto-detect"
           value={binary} disabled={saving} onChange={(event) => setBinary(event.target.value)} />
       </PanelSectionRow>
       <PanelSectionRow>
-        <TextField label="Puerto" description="Entre 1024 y 65535" mustBeNumeric
+        <TextField label="Port" description="Between 1024 and 65535" mustBeNumeric
           value={port} disabled={saving} onChange={(event) => setPort(event.target.value)} />
       </PanelSectionRow>
       <PanelSectionRow>
@@ -53,7 +53,7 @@ function SettingsPanel({ settings, save }: {
           } finally {
             setSaving(false);
           }
-        }}>Guardar y detectar OpenCode</ButtonItem>
+        }}>Save and find OpenCode</ButtonItem>
       </PanelSectionRow>
     </PanelSection>
   );
@@ -94,7 +94,7 @@ function Panel() {
       } catch {
         if (!disposed && generation === operation.current) {
           setStatus(null);
-          setError("Se perdió la conexión con el backend de Decky.");
+          setError("Lost connection to the Decky backend.");
         }
       } finally {
         if (!disposed) timer = setTimeout(poll, 2000);
@@ -150,15 +150,15 @@ function Panel() {
 
   return (
     <>
-      <PanelSection title="Servidor local">
+      <PanelSection title="Local server">
         <PanelSectionRow>
-          <div role="status" aria-busy={busy}>{status ? STATE_TEXT[status.state] : "Consultando el servidor…"}
+          <div role="status" aria-busy={busy}>{status ? STATE_TEXT[status.state] : "Checking the server…"}
             {status?.version && ` · OpenCode ${status.version}`}</div>
         </PanelSectionRow>
         {status?.message && <PanelSectionRow><div>{status.message}</div></PanelSectionRow>}
         {!status?.managed && (
           <PanelSectionRow>
-            <DropdownItem layout="below" label="Dirección de escucha" strDefaultLabel="Selecciona una red"
+            <DropdownItem layout="below" label="Listen address" strDefaultLabel="Select a network"
               disabled={busy || !status?.addresses.length}
               rgOptions={(status?.addresses ?? []).map((item) => ({
                 data: addressKey(item), label: `${item.interface} · ${item.ip}`,
@@ -168,10 +168,10 @@ function Panel() {
           </PanelSectionRow>
         )}
         {status && !status.managed && status.addresses.length === 0 && (
-          <PanelSectionRow><div>No hay una IPv4 privada disponible. Comprueba el Wi-Fi o Ethernet.</div></PanelSectionRow>
+          <PanelSectionRow><div>No private IPv4 address is available. Check Wi-Fi or Ethernet.</div></PanelSectionRow>
         )}
         <PanelSectionRow>
-          <ToggleField label="Servidor" description="Actívalo solo en una red privada de confianza."
+          <ToggleField label="Server" description="Enable only on a trusted private network."
             checked={status?.managed ?? false}
             disabled={busy || !status || status.state === "starting" || status.state === "stopping"
               || (!status.managed && (!address || !["stopped", "error"].includes(status.state)))}
@@ -199,17 +199,17 @@ function Panel() {
                   setNow(Date.now());
                   setPairing(link);
                 }
-              })}>{qr ? "Renovar QR" : "Generar QR"}</ButtonItem>
+              })}>{qr ? "Generate a new QR code" : "Generate QR code"}</ButtonItem>
             </PanelSectionRow>
             {(qr || showManual) && (
               <PanelSectionRow>
                 <div style={{ width: "100%", textAlign: "center" }}>
-                  <QRCodeSVG value={qr?.url ?? url} title="Código QR de OpenCode Web"
+                  <QRCodeSVG value={qr?.url ?? url} title="OpenCode Web QR code"
                     size={208} marginSize={4} level="M"
                     style={{ display: "block", maxWidth: "100%", height: "auto", margin: "0 auto 8px" }} />
                   <div>{qr
-                    ? `Un solo uso · caduca en ${Math.ceil((qr.expiresAt - now) / 1000)} s`
-                    : "Abre OpenCode Web con inicio de sesión manual."}</div>
+                    ? `Single use · expires in ${Math.ceil((qr.expiresAt - now) / 1000)} s`
+                    : "Open OpenCode Web and sign in manually."}</div>
                 </div>
               </PanelSectionRow>
             )}
@@ -218,11 +218,11 @@ function Panel() {
                 setPairing(null);
                 setPassword(null);
                 setManual(showManual ? null : instance);
-              }}>{showManual ? "Ocultar acceso manual" : "Acceso manual"}</ButtonItem>
+              }}>{showManual ? "Hide manual sign-in" : "Manual sign-in"}</ButtonItem>
             </PanelSectionRow>
             {showManual && (
               <>
-                <PanelSectionRow><div>Usuario: <code>opencode</code></div></PanelSectionRow>
+                <PanelSectionRow><div>Username: <code>opencode</code></div></PanelSectionRow>
                 <PanelSectionRow>
                   <ButtonItem layout="below" disabled={busy} onClick={() => void perform(async () => {
                     if (password?.instance === instance) {
@@ -231,7 +231,7 @@ function Panel() {
                       const value = await result(revealPassword(instance));
                       if (live.current) setPassword({ value, instance });
                     }
-                  })}>{password?.instance === instance ? "Ocultar contraseña" : "Revelar contraseña"}</ButtonItem>
+                  })}>{password?.instance === instance ? "Hide password" : "Show password"}</ButtonItem>
                 </PanelSectionRow>
                 {password?.instance === instance && (
                   <PanelSectionRow><div style={{ overflowWrap: "anywhere" }}>{password.value}</div></PanelSectionRow>
@@ -246,7 +246,7 @@ function Panel() {
             onClick={() => void perform(async () => {
               const next = settings ? null : await result(getSettings());
               if (live.current) setSettings(next);
-            })}>{settings ? "Cerrar configuración" : "Configuración"}</ButtonItem>
+            })}>{settings ? "Close settings" : "Settings"}</ButtonItem>
         </PanelSectionRow>
       </PanelSection>
       {settings && !status?.managed && <SettingsPanel settings={settings} save={(binary, port) => perform(async () => {

@@ -1,67 +1,68 @@
 # Decky OpenCode LAN
 
-Plugin independiente para abrir OpenCode Web desde Steam Deck en una red local
-de confianza. Proyecto no afiliado a Decky Loader, Valve ni Anomaly.
+An unofficial Decky plugin for opening OpenCode Web from a Steam Deck on a
+trusted local network. This project is not affiliated with Decky Loader,
+Valve, or Anomaly.
 
-Desde el menú de acceso rápido (QAM) puedes encender un servidor dedicado,
-generar un QR para abrir OpenCode Web en el móvil y apagar el servidor al
-terminar. Cerrar el QAM oculta los secretos y deja el servidor encendido.
+From the Quick Access Menu (QAM), you can start a dedicated OpenCode server,
+generate a QR code to open OpenCode Web on your phone, and stop the server
+when you're done. Closing the QAM hides access credentials and leaves the
+server running.
 
-## Requisitos
+## Requirements
 
-- Steam Deck con Decky Loader compatible con su API de frontend v2 y backend
-  Python 3.11 o posterior; el plugin se ejecuta como usuario de SteamOS.
-- Binario nativo de OpenCode V2 instalado y configurado en esa cuenta. El
-  servidor usa su configuración y datos habituales; el plugin no copia
-  credenciales ni gestiona suscripciones. Un ejecutable que depende de un PATH
-  interactivo o lanza otro proceso puede requerir usar el binario nativo.
-- Una IPv4 privada de Wi-Fi o Ethernet y conectividad entre la Deck y el móvil.
-  El aislamiento de clientes de algunas redes impide la conexión.
+- A Steam Deck with Decky Loader supporting frontend API v2 and Python 3.11
+  or later for the backend. The plugin runs as the SteamOS user.
+- A native OpenCode V2 binary installed and configured for that account.
+  The server uses the account's existing settings and data. The plugin
+  does not copy credentials or manage subscriptions. If your launcher
+  depends on an interactive `PATH` or starts a separate process, point the
+  plugin at the native binary instead.
+- A private IPv4 address over Wi-Fi or Ethernet and connectivity between
+  the Deck and the phone. Client isolation on some networks blocks the connection.
 
-## Instalación y uso de prueba
+## Installation and use
 
-1. Construye el ZIP indicado abajo o consigue una copia de quien lo haya
-   compilado. Comprueba el archivo `.sha256` junto al ZIP.
-2. Usa la opción de instalación desde URL en los ajustes de Decky, si tu
-   versión la ofrece, con una URL de descarga accesible solo desde tu red de
-   confianza. Si la versión admite despliegue manual, extrae el ZIP y copia la
-   carpeta `decky-opencode-lan` completa al directorio efectivo de plugins
-   de Decky (habitualmente `~/homebrew/plugins/`); utiliza el método oficial
-   de tu versión para gestionar permisos y recargar Decky. Consulta la
-   [guía de Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader#-getting-started).
-3. En modo Gaming, abre **… → Decky → Decky OpenCode LAN**. Si no detecta
-   OpenCode, abre **Configuración** e introduce la ruta absoluta. El puerto
-   inicial es 4096 y se puede cambiar con el servidor apagado.
-4. Comprueba la interfaz y la IP mostradas, activa **Servidor** y pulsa
-   **Generar QR de acceso**. Escanéalo con la cámara del teléfono y abre el
-   enlace en el navegador. Si ha caducado o ya se usó, genera otro. Si la
-   versión no admite emparejamiento, usa **Mostrar acceso manual** y revela
-   la contraseña solo cuando tengas que introducirla.
-5. Al terminar, apaga el servidor desde el mismo interruptor. Puedes
-   desinstalar el plugin desde los ajustes de Decky; no borra OpenCode, sus
-   datos ni las sesiones.
+1. Build the ZIP using the steps below, or get a copy from someone who built
+   it. Verify the archive against the accompanying `.sha256` file.
+2. If your version of Decky offers installation from a URL, use a download
+   URL accessible only from your trusted network. If it supports manual
+   deployment, extract the ZIP and copy the entire `decky-opencode-lan`
+   folder to Decky's plugin directory (usually `~/homebrew/plugins/`).
+   Follow the [Decky Loader guide](https://github.com/SteamDeckHomebrew/decky-loader#-getting-started)
+   for your version to manage permissions and reload Decky.
+3. In Gaming Mode, open **… → Decky → Decky OpenCode LAN**. If OpenCode is
+   not detected, open **Settings** and enter its absolute path. The default
+   port is 4096. You can change it while the server is stopped.
+4. Check the displayed interface and IP address, turn on **Server**, and
+   select **Generate QR code**. Scan it with your phone's camera and open
+   the link in your browser. If the link expires or has already been used,
+   generate a new one. If your version does not support pairing, choose
+   **Manual sign-in** and show the password when you need to enter it.
+5. When you're done, turn off **Server**. You can uninstall the plugin from
+   Decky settings. This does not remove OpenCode, its data, or its sessions.
 
-## Alcance y seguridad
+## Scope and security
 
-- El plugin usa `opencode serve`, con autenticación V2 comprobada primero en
-  loopback y luego en el servidor real. No reconfigura el servicio compartido
-  de la TUI y solo detiene su propio proceso. Si desaparece la dirección
-  seleccionada, detiene ese proceso; no cambia de red automáticamente.
-- OpenCode puede acceder a archivos, ejecutar herramientas y usar los modelos
-  configurados en SteamOS. Utilízalo solo en una red privada de confianza:
-  HTTP no cifra la sesión. No hay acceso remoto, túneles ni inicio automático.
-  El plugin no puede determinar si una red es de confianza.
-- El QR se genera localmente. Su enlace es de un solo uso y caduca; la
-  sesión del navegador es independiente. Ocultar el QR o generar otro no
-  revoca un enlace emitido. La contraseña del servidor dedicado se cambia
-  en cada arranque y solo se conserva en un archivo privado de recuperación
-  mientras el servidor está activo.
-- No se incluye soporte para OpenCode V1. Web con inicio manual es el
-  respaldo para versiones V2 sin un emparejamiento compatible.
+- The plugin uses `opencode serve`. It checks V2 authentication first on
+  loopback and then on the LAN instance. It does not reconfigure the shared
+  TUI service and stops only its own process. If the selected address goes
+  away, it stops that process instead of switching networks automatically.
+- OpenCode can access files, run tools, and use the models configured in
+  SteamOS. Use it only on a trusted private network: HTTP does not encrypt the
+  session. The plugin does not offer remote access, tunnels, or automatic
+  startup. It cannot determine whether a network is trustworthy.
+- The QR code is generated locally. Its link expires and can be used only once;
+  the browser session is separate. Hiding the QR code or generating a new one
+  does not revoke a link that has already been issued. The dedicated server
+  gets a new password on each start. The password is stored in a private
+  recovery file only while the server is running.
+- OpenCode V1 is not supported. Manual web sign-in is available for V2
+  versions without compatible pairing.
 
-## Compilación y pruebas
+## Build and test
 
-Entorno comprobado en Linux: Node.js 22.24.0, pnpm 9.15.9 y Python 3.14.10.
+Tested on Linux with Node.js 22.24.0, pnpm 9.15.9, and Python 3.14.10.
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
@@ -70,31 +71,30 @@ pnpm test
 pnpm run package
 ```
 
-`pnpm run package` deja el ZIP y su SHA-256 en `artifacts/`. El ZIP contiene
-también el código y los archivos de compilación para reproducir el bundle.
-Para usar una versión modificada de `@decky/api`, compila su fuente bajo
-`licenses/decky-api/` (el ZIP incluye el `tsconfig.json` original), instala
-ese paquete local en lugar de la dependencia de npm y recompila con
-`pnpm run build`. Consulta [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+`pnpm run package` writes the ZIP and its SHA-256 checksum to `artifacts/`.
+The ZIP also contains the source and build files needed to reproduce the bundle.
+To use a modified version of `@decky/api`, build its source under
+`licenses/decky-api/` (the ZIP includes the original `tsconfig.json`), install
+that local package in place of the npm dependency, and rebuild with
+`pnpm run build`. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-La prueba opcional del protocolo usa solo loopback y un perfil temporal.
-No usa las sesiones ni las credenciales de la instalación normal:
+The optional protocol smoke test uses only loopback and a temporary profile.
+It does not use the normal installation's sessions or credentials:
 
 ```sh
-python3 tests/opencode_smoke.py /ruta/al/binario/opencode
+python3 tests/opencode_smoke.py /path/to/opencode
 ```
 
-**Comprobado en hardware:** el usuario confirmó que OpenCode Web abre al
-escanear el QR en una Steam Deck con SteamOS 3.9.10, Decky 4.0.0 y OpenCode 2.4.4.
-Queda por comprobar la navegación completa con mando, Android e iOS por
-separado, los proveedores conectados en la consola, la suspensión, el cambio
-de Wi-Fi y la convivencia con la TUI real.
+**Hardware testing:** QR pairing was confirmed on a Steam Deck running
+SteamOS 3.9.10, Decky 4.0.0, and OpenCode 2.4.4. Full controller navigation,
+Android and iOS separately, configured providers, suspend and resume,
+Wi-Fi changes, and use alongside the TUI still need testing.
 
-## Referencias
+## References
 
-- [Plantilla oficial de Decky, revisión de base](https://github.com/SteamDeckHomebrew/decky-plugin-template/tree/b75c4e98065dd05e8edf29b38c5b8766bdf1687d)
-- [OpenCode Web](https://opencode.ai/docs/cli/web/) y [API de OpenCode](https://opencode.ai/docs/build/api/#tag-server)
-- [OpenCode #54871: formato del QR de la CLI](https://github.com/anomalyco/opencode/issues/54871)
-  y [#53710: `pair --url` y la selección del servidor](https://github.com/anomalyco/opencode/issues/53710)
+- [Official Decky template, base revision](https://github.com/SteamDeckHomebrew/decky-plugin-template/tree/b75c4e98065dd05e8edf29b38c5b8766bdf1687d)
+- [OpenCode Web](https://opencode.ai/docs/cli/web/) and the [OpenCode API](https://opencode.ai/docs/build/api/#tag-server)
+- [OpenCode #54871: CLI QR code format](https://github.com/anomalyco/opencode/issues/54871)
+  and [#53710: `pair --url` and server selection](https://github.com/anomalyco/opencode/issues/53710)
 
-La licencia del proyecto y la de la plantilla se conservan en [LICENSE](LICENSE).
+See [LICENSE](LICENSE) for both the project license and the original template license.

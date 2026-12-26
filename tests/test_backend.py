@@ -47,7 +47,7 @@ class ValidationTests(unittest.TestCase):
         for data in invalid:
             with self.subTest(data=data), self.assertRaises(system.UserError):
                 server.parse_pairing(200, json.dumps(data))
-        with self.assertRaisesRegex(system.UserError, "acceso manual"):
+        with self.assertRaisesRegex(system.UserError, "manual sign-in"):
             server.parse_pairing(404, b"")
 
 

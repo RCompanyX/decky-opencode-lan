@@ -58,33 +58,33 @@ async def smoke(binary, home):
         await wait_ready(second, HOST, second_port, foreign_password)
 
         unauthorized, _ = request(HOST, first_port, "/api/pair", method="POST")
-        expect(unauthorized in (401, 403), "Emparejamiento sin credenciales admitido.")
+        expect(unauthorized in (401, 403), "Pairing was allowed without credentials.")
         status, body = request(HOST, first_port, "/api/pair", method="POST", password=password)
         code, expires = parse_pairing(status, body)
-        expect(expires == 300, "La implementación no reportó una vigencia de cinco minutos.")
+        expect(expires == 300, "The pairing code did not report a five-minute lifetime.")
         route = f"/auth/connect/{code}"
-        expect(request(HOST, second_port, route)[0] == 401, "Un código funcionó en otra instancia.")
+        expect(request(HOST, second_port, route)[0] == 401, "A pairing code worked on another instance.")
         status, set_cookie, location, _ = browser_request(first_port, route)
-        expect(status in (302, 303), "El QR no inicia una navegación web.")
+        expect(status in (302, 303), "The QR code did not redirect the browser.")
         if set_cookie:
             cookie = set_cookie.split(";", maxsplit=1)[0]
-            expect(browser_request(first_port, "/api/info", cookie)[0] == 200, "La cookie web no se autentica.")
+            expect(browser_request(first_port, "/api/info", cookie)[0] == 200, "The browser cookie did not authenticate.")
         else:
-            expect(location == f"/#pair={code}", "OpenCode no pasó el código a su interfaz web.")
+            expect(location == f"/#pair={code}", "OpenCode did not pass the pairing code to its web interface.")
             status, _, _, content_type = browser_request(first_port, "/")
-            expect(status == 200 and content_type.startswith("text/html"), "La instancia no sirvió OpenCode Web.")
+            expect(status == 200 and content_type.startswith("text/html"), "The instance did not serve OpenCode Web.")
             status, body = request(HOST, first_port, route)
-            expect(status == 200, "OpenCode Web no pudo canjear el código.")
+            expect(status == 200, "OpenCode Web could not redeem the pairing code.")
             token = json.loads(body).get("token")
-            expect(isinstance(token, str) and token, "El canje no devolvió un token de sesión.")
-            expect(request(HOST, first_port, "/api/info", password=token)[0] == 200, "La sesión web no se autentica.")
-        expect(request(HOST, first_port, route)[0] == 401, "El enlace pudo reutilizarse.")
+            expect(isinstance(token, str) and token, "Redemption did not return a session token.")
+            expect(request(HOST, first_port, "/api/info", password=token)[0] == 200, "The web session did not authenticate.")
+        expect(request(HOST, first_port, route)[0] == 401, "The pairing link could be reused.")
 
         identity = process_identity(first.pid)
-        expect(identity is not None, "No se obtuvo la identidad del proceso gestionado.")
+        expect(identity is not None, "Could not identify the managed process.")
         await stop_process(first.pid, identity)
-        expect(not await check_server(HOST, first_port, first.pid, password), "El servidor gestionado sigue accesible.")
-        expect(await check_server(HOST, second_port, second.pid, foreign_password), "Se afectó a otra instancia.")
+        expect(not await check_server(HOST, first_port, first.pid, password), "The managed server is still reachable.")
+        expect(await check_server(HOST, second_port, second.pid, foreign_password), "The other instance was affected.")
     finally:
         await terminate_child(first)
         if second:
@@ -93,8 +93,8 @@ async def smoke(binary, home):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("binary", type=Path, help="ruta al binario OpenCode V2")
+    parser.add_argument("binary", type=Path, help="path to the OpenCode V2 binary")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="decky-opencode-smoke-") as home:
         asyncio.run(smoke(args.binary.resolve(strict=True), Path(home)))
-    print("OK: auth, enlace de un solo uso, sesión web, dos instancias y parada independiente.")
+    print("OK: authentication, single-use link, web session, two instances, and independent shutdown.")

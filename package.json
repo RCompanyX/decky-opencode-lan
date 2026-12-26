@@ -1,7 +1,7 @@
 {
   "name": "decky-opencode-lan",
-  "version": "0.1.1",
-  "description": "Control independiente de OpenCode Web en Decky Loader",
+  "version": "0.1.2",
+  "description": "Unofficial OpenCode Web controls for Decky Loader",
   "type": "module",
   "author": "RCompanyX",
   "license": "BSD-3-Clause",

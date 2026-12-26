@@ -29,7 +29,7 @@ export async function result<T>(operation: Promise<Result<T>>): Promise<T> {
   try {
     response = await operation;
   } catch {
-    throw new Error("No se pudo contactar con el backend de Decky.");
+    throw new Error("Could not reach the Decky backend.");
   }
   if (!response.ok) {
     throw new Error(response.message);

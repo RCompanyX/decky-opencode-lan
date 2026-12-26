@@ -32,15 +32,15 @@ async def check_server(host, port, pid, password):
     try:
         status, _ = await asyncio.to_thread(request, host, port, "/api/info")
         if status != 401:
-            raise UserError("El servidor no rechazó el acceso sin credenciales.")
+            raise UserError("The server did not reject unauthenticated access.")
         status, body = await asyncio.to_thread(request, host, port, "/api/info", password=password)
         if status == 200 and json.loads(body).get("pid") == pid:
             return True
-        raise UserError("La API no corresponde a la instancia de OpenCode iniciada por Decky.")
+        raise UserError("The API does not belong to the OpenCode instance started by Decky.")
     except (OSError, http.client.HTTPException):
         return False
     except (ValueError, AttributeError) as error:
-        raise UserError("OpenCode devolvió una respuesta de estado incompatible.") from error
+        raise UserError("OpenCode returned an unsupported status response.") from error
 
 
 async def launch(binary, host, port, password, home, env):
@@ -59,11 +59,11 @@ async def wait_ready(process, host, port, password):
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
         if process.returncode is not None:
-            raise UserError("OpenCode terminó durante el arranque. Comprueba el binario y el puerto.")
+            raise UserError("OpenCode exited during startup. Check the executable and port.")
         if await check_server(host, port, process.pid, password):
             return
         await asyncio.sleep(0.2)
-    raise UserError("OpenCode no respondió a tiempo.")
+    raise UserError("OpenCode did not respond in time.")
 
 
 async def terminate_child(process):
@@ -102,9 +102,9 @@ async def verify_loopback(binary, runtime):
 
 def parse_pairing(status, body):
     if status in {404, 405, 501}:
-        raise UserError("Esta versión no admite el emparejamiento web. Usa el acceso manual.")
+        raise UserError("This version does not support web pairing. Use manual sign-in.")
     if status != 200:
-        raise UserError("OpenCode no pudo emitir el enlace de emparejamiento.")
+        raise UserError("OpenCode could not create a pairing link.")
     try:
         data = json.loads(body)
         code = data["code"]
@@ -112,7 +112,7 @@ def parse_pairing(status, body):
         if not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", code) or type(seconds) is not int or not 1 <= seconds <= 300:
             raise ValueError
     except (AttributeError, KeyError, TypeError, ValueError) as error:
-        raise UserError("OpenCode devolvió un enlace incompatible. Usa el acceso manual.") from error
+        raise UserError("OpenCode returned an unsupported pairing link. Use manual sign-in.") from error
     return code, seconds
 
 
@@ -148,7 +148,7 @@ class Server:
                 or type(record["pid"]) is not int or record["pid"] < 2
                 or not isinstance(record["identity"], dict)
             ):
-                raise UserError("El registro del último proceso de Decky no es válido.")
+                raise UserError("The saved process record is invalid.")
             if process_identity(record["pid"]) == record["identity"]:
                 self.active = record
             else:
@@ -165,10 +165,10 @@ class Server:
     def idle(self, message=None):
         if self.binary is None:
             self.state = "not_installed"
-            self.message = "OpenCode no encontrado. Revisa la ruta en Configuración."
+            self.message = "OpenCode not found. Check the path in Settings."
         elif not self.version or not self.version.startswith("2."):
             self.state = "unsupported"
-            self.message = "Esta versión del plugin requiere un binario OpenCode V2 compatible."
+            self.message = "This plugin requires a compatible OpenCode V2 executable."
         else:
             self.state = "stopped"
             self.message = message
@@ -199,7 +199,7 @@ class Server:
                 self.addresses = []
                 if self.active:
                     await self.stop_locked()
-                    self.idle("Se apagó el servidor porque no se pudo verificar su red.")
+                    self.idle("The server was stopped because its network could not be verified.")
                 return
             self.addresses = addresses
             if self.active is None:
@@ -207,11 +207,11 @@ class Server:
             active = self.active
             if process_identity(active["pid"]) != active["identity"]:
                 self.clear_record()
-                self.idle("La instancia gestionada de OpenCode terminó.")
+                self.idle("The managed OpenCode instance exited.")
                 return
             if Address(active["interface"], active["ip"]) not in self.addresses:
                 await self.stop_locked()
-                self.idle("La dirección seleccionada ya no está disponible. Selecciona la red de nuevo.")
+                self.idle("The selected address is no longer available. Select a network again.")
                 return
             try:
                 if await check_server(active["ip"], active["port"], active["pid"], active["password"]):
@@ -219,7 +219,7 @@ class Server:
                     self.message = None
                 else:
                     self.state = "error"
-                    self.message = "El proceso sigue abierto, pero la API no responde."
+                    self.message = "OpenCode is still running, but its API is not responding."
             except UserError as error:
                 await self.stop_locked()
                 self.state = "error"
@@ -228,7 +228,7 @@ class Server:
     async def update_settings(self, binary, port):
         async with self.lock:
             if self.active:
-                raise UserError("Apaga el servidor antes de cambiar la configuración.")
+                raise UserError("Stop the server before changing its settings.")
             validate_settings(binary, port)
             settings = {"binary": binary, "port": port}
             write_json(self.settings_path, settings)
@@ -239,31 +239,31 @@ class Server:
     async def start(self, interface, host):
         async with self.lock:
             if self.active:
-                raise UserError("Ya hay un proceso gestionado por el plugin.")
+                raise UserError("The plugin is already managing an OpenCode process.")
             await self.identify()
             if self.state != "stopped":
                 raise UserError(self.message)
             if not isinstance(interface, str) or not is_private_ip(host):
-                raise UserError("Selecciona una dirección IPv4 de una red de confianza.")
+                raise UserError("Select an IPv4 address on a trusted network.")
             port = self.settings["port"]
             self.state = "starting"
             process = None
             try:
                 if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
-                    raise UserError("El entorno de Decky no permite identificar el proceso de forma segura.")
+                    raise UserError("This Decky environment cannot safely identify the OpenCode process.")
                 os.close(os.pidfd_open(os.getpid()))
                 self.addresses = await list_addresses()
                 if Address(interface, host) not in self.addresses:
-                    raise UserError("Esa dirección ya no está disponible. Revisa la red.")
+                    raise UserError("That address is no longer available. Check your network.")
                 free_port(host, port)
                 await verify_loopback(self.binary, self.runtime)
                 if Address(interface, host) not in await list_addresses():
-                    raise UserError("La red cambió durante el arranque.")
+                    raise UserError("The network changed during startup.")
                 password = secrets.token_urlsafe(32)
                 process = await launch(self.binary, host, port, password, self.home, self.env)
                 identity = process_identity(process.pid)
                 if identity is None:
-                    raise UserError("No se pudo identificar la instancia de OpenCode.")
+                    raise UserError("Could not identify the OpenCode instance.")
                 record = {
                     "pid": process.pid, "identity": identity, "interface": interface,
                     "ip": host, "port": port, "password": password,
@@ -272,12 +272,12 @@ class Server:
                 self.active = record
                 await wait_ready(process, host, port, password)
                 if process_identity(process.pid) != identity:
-                    raise UserError("El ejecutable cambió durante el arranque. Usa el binario nativo de OpenCode.")
+                    raise UserError("The executable changed during startup. Use the native OpenCode binary.")
                 self.state = "running"
                 self.message = None
             except (Exception, asyncio.CancelledError) as error:
                 self.state = "error"
-                self.message = str(error) if isinstance(error, UserError) else "No se pudo arrancar OpenCode."
+                self.message = str(error) if isinstance(error, UserError) else "Could not start OpenCode."
                 if process is not None:
                     await terminate_child(process)
                     self.clear_record()
@@ -295,7 +295,7 @@ class Server:
                 self.clear_record()
             except (UserError, OSError):
                 self.state = "error"
-                self.message = "No se pudo confirmar la parada de OpenCode."
+                self.message = "Could not confirm that OpenCode stopped."
                 raise
         self.idle()
 
@@ -310,14 +310,14 @@ class Server:
             or process_identity(active["pid"]) != active["identity"]
             or Address(active["interface"], active["ip"]) not in await list_addresses()
         ):
-            raise UserError("El servidor o la red han cambiado. Actualiza el panel.")
+            raise UserError("The server or network has changed. Refresh the panel.")
         return active
 
     async def pairing_link(self, instance):
         async with self.lock:
             active = await self.ready_instance(instance)
             if not await check_server(active["ip"], active["port"], active["pid"], active["password"]):
-                raise UserError("OpenCode no responde. Vuelve a intentarlo.")
+                raise UserError("OpenCode is not responding. Try again.")
             issued_at = time.time()
             status, body = await asyncio.to_thread(
                 request, active["ip"], active["port"], "/api/pair",

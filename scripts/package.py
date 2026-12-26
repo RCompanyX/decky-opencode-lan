@@ -21,13 +21,13 @@ def build_zip(destination):
     decky_api = ROOT / "node_modules" / "@decky" / "api"
     api_version = json.loads((decky_api / "package.json").read_text(encoding="utf-8"))["version"]
     if api_version != "1.1.3":
-        raise SystemExit("Revisa la atribución y la configuración fuente de @decky/api antes de distribuir.")
+        raise SystemExit("Review the @decky/api attribution and source build configuration before distributing.")
     source_map = json.loads((ROOT / "dist/index.js.map").read_text(encoding="utf-8"))
     allowed = ("/node_modules/@decky/api/", "/node_modules/qrcode.react/")
     unexpected = [source for source in source_map["sources"]
                   if "/node_modules/" in source and not any(part in source for part in allowed)]
     if unexpected:
-        raise SystemExit("El bundle contiene nuevas dependencias. Revisa sus licencias.")
+        raise SystemExit("The bundle contains new dependencies. Review their licenses.")
     bundle = (ROOT / "dist/index.js").read_bytes()
     bundle = b"\n".join(line for line in bundle.split(b"\n") if not line.startswith(b"//# sourceMappingURL="))
     with ZipFile(destination, "w") as archive:
@@ -42,7 +42,7 @@ def build_zip(destination):
         add(archive, "licenses/decky-api-tsconfig.json", (ROOT / "licenses/decky-api-tsconfig.json").read_bytes())
         license_sources = sorted((decky_api / "src").glob("*.ts"))
         if not license_sources:
-            raise SystemExit("Falta el código fuente correspondiente de @decky/api.")
+            raise SystemExit("The corresponding @decky/api source code is missing.")
         for source in [decky_api / "LICENSE", decky_api / "README.md", decky_api / "package.json", *license_sources]:
             add(archive, f"licenses/decky-api/{source.relative_to(decky_api)}", source.read_bytes())
         add(archive, "licenses/decky-api/tsconfig.json", (ROOT / "licenses/decky-api-tsconfig.json").read_bytes())

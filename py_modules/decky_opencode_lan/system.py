@@ -31,7 +31,7 @@ def user_environment():
     account = pwd.getpwuid(uid)
     expected_user = os.environ.get("DECKY_USER", account.pw_name)
     if uid == 0 or account.pw_name != expected_user:
-        raise UserError("Decky debe ejecutar el backend como su usuario de SteamOS, sin root.")
+        raise UserError("Decky must run the backend as its SteamOS user, without root privileges.")
     home = Path(os.environ.get("DECKY_USER_HOME", account.pw_dir))
     env = os.environ.copy()
     env.update(HOME=str(home), USER=account.pw_name, LOGNAME=account.pw_name)
@@ -110,7 +110,7 @@ async def list_addresses():
         raw = await capture(("/usr/bin/ip", "-j", "-4", "address", "show", "up"))
         return parse_addresses(json.loads(raw))
     except (OSError, TimeoutError, ValueError, TypeError, KeyError, AttributeError) as error:
-        raise UserError("No se pudieron consultar las interfaces IPv4 de SteamOS.") from error
+        raise UserError("Could not list the SteamOS IPv4 interfaces.") from error
 
 
 def validate_settings(binary, port):
@@ -118,15 +118,15 @@ def validate_settings(binary, port):
         not isinstance(binary, str) or len(binary) > 4096 or "\0" in binary
         or (binary and not Path(binary).is_absolute())
     ):
-        raise UserError("Introduce una ruta absoluta a OpenCode o déjala vacía.")
+        raise UserError("Enter an absolute path to OpenCode, or leave it blank.")
     if type(port) is not int or not 1024 <= port <= 65535:
-        raise UserError("El puerto debe estar entre 1024 y 65535.")
+        raise UserError("The port must be between 1024 and 65535.")
 
 
 def private_directory(path):
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     if path.is_symlink() or path.stat().st_uid != os.geteuid():
-        raise UserError("Decky no tiene un directorio de datos privado válido.")
+        raise UserError("Decky does not have a valid private data directory.")
     path.chmod(0o700)
 
 
@@ -147,7 +147,7 @@ def free_port(host, port=0):
             listener.bind((host, port))
             return listener.getsockname()[1]
     except OSError as error:
-        raise UserError("No se puede usar esa IP y puerto. Comprueba la red o cambia el puerto.") from error
+        raise UserError("That address and port are unavailable. Check your network or try another port.") from error
 
 
 def process_identity(pid):
@@ -187,7 +187,7 @@ async def stop_process(pid, identity):
             if process_identity(pid) != identity:
                 return
             await asyncio.sleep(0.1)
-        raise UserError("No se pudo confirmar la parada de OpenCode.")
+        raise UserError("Could not confirm that OpenCode stopped.")
     except ProcessLookupError:
         return
     finally:
