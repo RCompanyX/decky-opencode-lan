@@ -9,6 +9,8 @@ generate a QR code to open OpenCode Web on your phone, and stop the server
 when you're done. Closing the QAM hides access credentials and leaves the
 server running.
 
+![Decky OpenCode LAN running in the Steam Deck Quick Access Menu](docs/decky-opencode-lan.png)
+
 ## Requirements
 
 - A Steam Deck with Decky Loader supporting frontend API v2 and Python 3.11
