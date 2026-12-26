@@ -4,7 +4,10 @@
 
 The build setup and manifest were adapted from
 [commit `b75c4e9`](https://github.com/SteamDeckHomebrew/decky-plugin-template/tree/b75c4e98065dd05e8edf29b38c5b8766bdf1687d).
-Its complete BSD-3-Clause license is reproduced at the end of [LICENSE](LICENSE).
+The template's BSD-3-Clause notice and disclaimer are retained at the end of
+[LICENSE](LICENSE). The template included a placeholder contributor copyright
+line; that placeholder was omitted, while the original Steam Deck Homebrew
+copyright notice and license terms are retained.
 
 ## @decky/api 1.1.3
 
