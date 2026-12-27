@@ -21,6 +21,7 @@ from .system import (
 
 logger = logging.getLogger(__name__)
 MAX_FAILURES = 3
+GRACE_SECONDS = 20
 
 
 class UnprotectedServer(UserError):
@@ -46,6 +47,8 @@ async def check_server(host, port, pid, password):
         if status != 401:
             raise UserError("The server did not reject unauthenticated access.")
         status, body = await asyncio.to_thread(request, host, port, "/api/info", password=password)
+        if status == 503:
+            return False  # OpenCode is listening but has not finished starting.
         if status == 200 and json.loads(body).get("pid") == pid:
             return True
         raise UserError("The API does not belong to the OpenCode instance started by Decky.")
@@ -143,7 +146,7 @@ class Server:
         self.runtime = runtime
         self.record_path = runtime / "server.json"
         self.lock = asyncio.Lock()
-        self.settings = {"binary": "", "port": 4096}
+        self.settings = {"binary": "", "port": 4096, "network_grace": False, "address": None}
         self.binary = None
         self.version = None
         self.active = None
@@ -153,15 +156,26 @@ class Server:
         self.notices = []
         self.network_failures = 0
         self.api_failures = 0
+        self.silent_checks = 0
+        self.missing_since = None
 
     def load_settings(self):
         if not self.settings_path.exists():
             return
         try:
             saved = json.loads(self.settings_path.read_text(encoding="utf-8"))
-            settings = {"binary": saved["binary"], "port": saved["port"]}
-            validate_settings(**settings)
-            self.settings = settings
+            validate_settings(saved["binary"], saved["port"])
+            address = saved.get("address")
+            if not (
+                isinstance(address, dict) and isinstance(address.get("interface"), str)
+                and is_private_ip(address.get("ip"))
+            ):
+                address = None
+            self.settings = {
+                "binary": saved["binary"], "port": saved["port"],
+                "network_grace": saved.get("network_grace") is True,
+                "address": address and {"interface": address["interface"], "ip": address["ip"]},
+            }
         except (UserError, ValueError, KeyError, TypeError):
             set_aside(self.settings_path)
             self.notices.append("The saved settings were damaged and have been reset.")
@@ -212,7 +226,10 @@ class Server:
         if self.binary is None:
             self.state = "not_installed"
             self.message = "OpenCode not found. Check the path in Settings."
-        elif not self.version or not self.version.startswith("2."):
+        elif self.version is None:
+            self.state = "unverified"
+            self.message = "Could not read the OpenCode version. Try finding it again."
+        elif not self.version.startswith("2."):
             self.state = "unsupported"
             self.message = "This plugin requires a compatible OpenCode V2 executable."
         else:
@@ -225,6 +242,7 @@ class Server:
             "state": self.state, "version": self.version,
             "message": " ".join(filter(None, (self.message, *self.notices))) or None,
             "addresses": [choice._asdict() for choice in self.addresses],
+            "selected": self.settings["address"],
             "managed": active is not None,
             "url": self.origin(active) if active and self.state == "running" else None,
             "instance": self.instance(active) if active else None,
@@ -237,6 +255,18 @@ class Server:
     @staticmethod
     def instance(record):
         return f"{record['pid']}:{record['identity']['start']}"
+
+    def within_grace(self, selected):
+        # A different address on the same interface means another network, so do not wait.
+        if not self.settings["network_grace"] or any(
+            address.interface == selected.interface for address in self.addresses
+        ):
+            return False
+        now = time.monotonic()
+        if self.missing_since is None:
+            self.missing_since = now
+            logger.warning("The selected address disappeared; waiting up to %d s.", GRACE_SECONDS)
+        return now - self.missing_since < GRACE_SECONDS
 
     async def refresh(self):
         async with self.lock:
@@ -264,18 +294,32 @@ class Server:
                 self.clear_record()
                 self.idle("The managed OpenCode instance exited.")
                 return
-            if Address(active["interface"], active["ip"]) not in self.addresses:
+            selected = Address(active["interface"], active["ip"])
+            if selected not in self.addresses:
+                if self.within_grace(selected):
+                    self.state = "waiting"
+                    self.message = (
+                        f"The network is unavailable. OpenCode stops if it is not back within {GRACE_SECONDS} s."
+                    )
+                    return
                 logger.warning("Stopping OpenCode: the selected address is no longer available.")
                 await self.stop_locked()
                 self.idle("The selected address is no longer available. Select a network again.")
                 return
+            self.missing_since = None
             try:
                 if await check_server(active["ip"], active["port"], active["pid"], active["password"]):
                     if self.state != "running":
                         logger.info("The OpenCode API is responding.")
                     self.state = "running"
                     self.message = None
+                    self.silent_checks = 0
                 else:
+                    self.silent_checks += 1
+                    # One slow answer must not hide the link or the QR code.
+                    if self.state == "running" and self.silent_checks < MAX_FAILURES:
+                        self.api_failures = 0
+                        return
                     if self.state != "error":
                         logger.warning("The OpenCode API is not responding.")
                     self.state = "error"
@@ -291,12 +335,34 @@ class Server:
                 self.state = "error"
                 self.message = str(error)
 
+    async def detect(self):
+        async with self.lock:
+            if self.active is None:
+                await self.identify()
+
+    async def select_address(self, interface, host):
+        async with self.lock:
+            if self.active or not isinstance(host, str) or (interface, host) not in self.addresses:
+                raise UserError("That address is no longer available. Check your network.")
+            settings = {**self.settings, "address": {"interface": interface, "ip": host}}
+            write_json(self.settings_path, settings)
+            self.settings = settings
+
+    async def set_network_grace(self, enabled):
+        async with self.lock:
+            if not isinstance(enabled, bool):
+                raise UserError("The network option must be on or off.")
+            settings = {**self.settings, "network_grace": enabled}
+            write_json(self.settings_path, settings)
+            self.settings = settings
+            return self.settings
+
     async def update_settings(self, binary, port):
         async with self.lock:
             if self.active:
                 raise UserError("Stop the server before changing its settings.")
             validate_settings(binary, port)
-            settings = {"binary": binary, "port": port}
+            settings = {**self.settings, "binary": binary, "port": port}
             write_json(self.settings_path, settings)
             self.settings = settings
             self.notices.clear()
@@ -360,6 +426,8 @@ class Server:
         self.active = None
         self.network_failures = 0
         self.api_failures = 0
+        self.silent_checks = 0
+        self.missing_since = None
 
     async def stop_locked(self):
         if self.active:

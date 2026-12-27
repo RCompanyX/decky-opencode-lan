@@ -87,6 +87,14 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
                         await server.check_server(self.address.ip, 4096, 44, "fixture-secret")
                     self.assertNotIn("password", request.call_args_list[0].kwargs)
 
+    async def test_startup_waits_while_opencode_is_not_ready(self):
+        process = type("Process", (), {"pid": 44, "returncode": None})()
+        info = b'{"pid":44}'
+        responses = [ConnectionRefusedError(), (401, b""), (503, info), (401, b""), (200, info)]
+        with patch.object(server, "request", side_effect=responses) as request:
+            await server.wait_ready(process, self.address.ip, 4096, "fixture-secret")
+            self.assertEqual(request.call_count, len(responses))
+
     async def test_start_is_serialized_and_stop_clears_record(self):
         process = type("Process", (), {"pid": 44})()
         with (
@@ -183,6 +191,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
         }
 
     async def test_damaged_files_are_set_aside(self):
+        defaults = self.manager.settings
         for path in (self.manager.settings_path, self.manager.record_path):
             for content in ("{", "[]", "{}", '{"binary": "relative", "port": 1}'):
                 with self.subTest(path=path.name, content=content):
@@ -196,13 +205,13 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
                         await self.manager.initialize()
                         self.assertFalse(path.exists())
                         self.assertEqual(system.invalid_path(path).read_text(encoding="utf-8"), content)
-                        self.assertEqual(self.manager.settings, {"binary": "", "port": 4096})
+                        self.assertEqual(self.manager.settings, defaults)
                         self.assertEqual(self.manager.state, "stopped")
                         self.assertIn("damaged", self.manager.status()["message"])
                         await self.manager.update_settings("", 4097)
                         self.assertIsNone(self.manager.status()["message"])
                         self.manager.settings_path.unlink()
-                        self.manager.settings = {"binary": "", "port": 4096}
+                        self.manager.settings = defaults
 
     async def check_failures(self, addresses, check, expected_stops):
         self.activate()
@@ -226,6 +235,78 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             await self.check_failures(
                 [[self.address]] * 6, [error, error, True, error, error, error], [0, 0, 0, 0, 0, 1],
             )
+
+    async def test_slow_checks_keep_the_link_until_three_in_a_row(self):
+        self.activate()
+        with (
+            patch.object(server, "list_addresses", AsyncMock(return_value=[self.address])),
+            patch.object(server, "check_server", AsyncMock(side_effect=[False, False, True, False, False, False, True])),
+            patch.object(server, "process_identity", return_value=self.identity),
+        ):
+            for state in ["running"] * 5 + ["error", "running"]:
+                await self.manager.refresh()
+                self.assertEqual(self.manager.state, state)
+                self.assertEqual(self.manager.status()["url"] is not None, state == "running")
+
+    async def test_network_grace(self):
+        other = system.Address(self.address.interface, "192.168.9.9")
+        cases = {
+            # name: (enabled, [(seconds, addresses, expected state)])
+            "off": (False, [(0, [], "stopped")]),
+            "returns": (True, [(0, [], "waiting"), (19, [], "waiting"), (21, [self.address], "running"),
+                               (30, [], "waiting"), (49, [], "waiting"), (50, [], "stopped")]),
+            "other network": (True, [(0, [], "waiting"), (2, [other], "stopped")]),
+        }
+        for name, (enabled, steps) in cases.items():
+            with self.subTest(name):
+                self.activate()
+                self.manager.settings["network_grace"] = enabled
+                for seconds, addresses, state in steps:
+                    with (
+                        patch.object(server, "list_addresses", AsyncMock(return_value=addresses)),
+                        patch.object(server, "check_server", AsyncMock(return_value=True)),
+                        patch.object(server, "process_identity", return_value=self.identity),
+                        patch.object(server.time, "monotonic", return_value=100 + seconds),
+                        patch.object(server, "stop_process", AsyncMock()) as stop,
+                    ):
+                        await self.manager.refresh()
+                    self.assertEqual(self.manager.state, state)
+                    self.assertEqual(stop.await_count, int(state == "stopped"))
+                    self.assertEqual(self.manager.status()["url"] is not None, state == "running")
+
+    async def test_detection_can_be_retried(self):
+        steps = [(None, None, "not_installed"), ("/x/opencode", None, "unverified"),
+                 ("/x/opencode", "1.2.3", "unsupported"), ("/x/opencode", "2.6.7", "stopped")]
+        for binary, version, state in steps:
+            with (
+                patch.object(server, "find_binary", return_value=binary and Path(binary)),
+                patch.object(server, "read_version", AsyncMock(return_value=version)),
+            ):
+                await self.manager.detect()
+            self.assertEqual(self.manager.state, state)
+
+    async def test_selected_address_and_options_persist(self):
+        self.manager.addresses = [self.address]
+        with self.assertRaises(system.UserError):
+            await self.manager.select_address("wifi-test", "192.168.4.3")
+        await self.manager.select_address(*self.address)
+        with patch.object(server, "find_binary", return_value=None):
+            with self.assertRaises(system.UserError):
+                await self.manager.set_network_grace("yes")
+            await self.manager.set_network_grace(True)
+            await self.manager.update_settings("", 4097)
+        expected = {"binary": "", "port": 4097, "network_grace": True, "address": self.address._asdict()}
+        restored = server.Server(
+            home=self.manager.home, env={}, settings=self.manager.settings_path.parent, runtime=self.manager.runtime,
+        )
+        restored.load_settings()
+        self.assertEqual(restored.settings, expected)
+        # Files from 1.0.x have no optional keys, and a bad address is not worth a reset.
+        for extra in ({}, {"address": {"interface": 1, "ip": "8.8.8.8"}}):
+            system.write_json(restored.settings_path, {"binary": "", "port": 4097, **extra})
+            restored.load_settings()
+            self.assertEqual(restored.settings, {**expected, "network_grace": False, "address": None})
+            self.assertEqual(restored.notices, [])
 
     async def test_unprotected_server_stops_immediately(self):
         with patch.object(server, "request", return_value=(200, b"{}")):
@@ -291,7 +372,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(list(self.manager.runtime.iterdir()), [])
                         self.assertFalse((await start)["ok"])
 
-    async def test_uninstall_stops_recovered_server_and_removes_settings(self):
+    async def test_uninstall_stops_recovered_server_and_keeps_settings(self):
         # A recovered server is not a child of this backend.
         output = await asyncio.create_subprocess_exec(
             "/bin/sh", "-c", "sleep 60 >/dev/null 2>&1 & echo $!", stdout=asyncio.subprocess.PIPE,
@@ -304,8 +385,8 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             system.invalid_path(path).write_text("{", encoding="utf-8")
         self.finish_without_suspending(self.plugin()._uninstall())
         self.assertIsNone(system.process_identity(pid))
-        self.assertEqual(list(self.manager.settings_path.parent.iterdir()), [])
-        self.assertFalse(self.manager.record_path.exists())
+        self.assertEqual(list(self.manager.settings_path.parent.iterdir()), [self.manager.settings_path])
+        self.assertEqual(list(self.manager.runtime.iterdir()), [])
 
     def test_blocking_stop_kills_stubborn_and_skips_reused_pids(self):
         script = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print(flush=True); time.sleep(60)"

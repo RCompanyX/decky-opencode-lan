@@ -12,6 +12,13 @@ test("does not switch networks automatically after an address is selected", () =
   equal(selectedAddress([lan], "eth-test:10.0.0.2"), undefined);
 });
 
+test("remembers an address only while the interface keeps it", () => {
+  deepEqual(selectedAddress([lan, ethernet], null, ethernet), ethernet);
+  deepEqual(selectedAddress([lan, ethernet], "wifi-test:192.168.10.2", ethernet), lan);
+  equal(selectedAddress([lan, ethernet], null, { ...ethernet, ip: "10.0.0.3" }), undefined);
+  deepEqual(selectedAddress([lan], null, ethernet), lan);
+});
+
 test("hides the QR code when it expires or the server stops or changes", () => {
   const status = { url: "http://192.168.10.2:4096", instance: "1:123" };
   const pairing = { url: `${status.url}/auth/connect/fixture_example_code`, instance: "1:123", expiresAt: 2000 };

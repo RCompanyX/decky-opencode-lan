@@ -67,13 +67,13 @@ def find_binary(configured, home):
     return None
 
 
-async def capture(args, *, cwd=None, env=None):
+async def capture(args, *, cwd=None, env=None, timeout=3):
     process = await asyncio.create_subprocess_exec(
         *args, cwd=cwd, env=child_environment() if env is None else env, stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
     )
     try:
-        stdout, _ = await asyncio.wait_for(process.communicate(), timeout=3)
+        stdout, _ = await asyncio.wait_for(process.communicate(), timeout=timeout)
         if process.returncode == 0:
             return stdout
     finally:
@@ -88,7 +88,7 @@ async def capture(args, *, cwd=None, env=None):
 
 async def read_version(binary, home, env):
     try:
-        output = await capture((str(binary), "--version"), cwd=home, env=env)
+        output = await capture((str(binary), "--version"), cwd=home, env=env, timeout=10)
     except (OSError, TimeoutError):
         return None
     match = re.fullmatch(rb"(?:opencode\s+v?|v)?(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?)", output.strip())

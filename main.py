@@ -11,6 +11,9 @@ from decky_opencode_lan.system import UserError, invalid_path, private_directory
 logger = logging.getLogger(__name__)
 
 ACTIONS = {
+    "detect": Server.detect,
+    "select_address": Server.select_address,
+    "set_network_grace": Server.set_network_grace,
     "update_settings": Server.update_settings,
     "start": Server.start,
     "stop": Server.stop,
@@ -85,16 +88,16 @@ class Plugin:
     async def _uninstall(self):
         await self._unload()
         if getattr(self, "server", None):
+            # Decky also uninstalls the old version when updating, so keep the settings.
             for path in (self.server.settings_path, self.server.record_path):
                 invalid_path(path).unlink(missing_ok=True)
-            self.server.settings_path.unlink(missing_ok=True)
 
     async def get_status(self):
         server = getattr(self, "server", None)
         if server is None:
             return {
                 "state": "unknown", "message": getattr(self, "problem", "Starting the Decky backend."),
-                "addresses": [], "managed": False, "version": None, "url": None, "instance": None,
+                "addresses": [], "selected": None, "managed": False, "version": None, "url": None, "instance": None,
             }
         return server.status()
 
@@ -105,6 +108,15 @@ class Plugin:
 
     async def update_settings(self, binary, port):
         return await self._action("update_settings", binary, port)
+
+    async def set_network_grace(self, enabled):
+        return await self._action("set_network_grace", enabled)
+
+    async def detect_opencode(self):
+        return await self._action("detect")
+
+    async def select_address(self, interface, host):
+        return await self._action("select_address", interface, host)
 
     async def start_server(self, interface, host):
         return await self._action("start", interface, host)

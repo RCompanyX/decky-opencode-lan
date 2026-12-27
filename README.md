@@ -36,15 +36,20 @@ server running.
    Follow the [Decky Loader guide](https://github.com/SteamDeckHomebrew/decky-loader#-getting-started)
    for your version to manage permissions and reload Decky.
 3. In Gaming Mode, open **… → Decky → Decky OpenCode LAN**. If OpenCode is
-   not detected, open **Settings** and enter its absolute path. The default
+   not detected, select **Find OpenCode again** after installing it, or open
+   **Settings** and enter its absolute path. The default
    port is 4096. You can change it while the server is stopped.
-4. Check the displayed interface and IP address, turn on **Server**, and
+4. Check the displayed interface and IP address. If there are several, the
+   plugin remembers your choice while that interface keeps the same address. Turn on **Server**, and
    select **Generate QR code**. Scan it with your phone's camera and open
    the link in your browser. If the link expires or has already been used,
    generate a new one. If your version does not support pairing, choose
    **Manual sign-in** and show the password when you need to enter it.
 5. When you're done, turn off **Server**. You can uninstall the plugin from
    Decky settings. This does not remove OpenCode, its data, or its sessions.
+   The plugin's own settings also remain, because Decky uninstalls the old
+   version on every update. They contain no credentials. To remove them, delete
+   `~/homebrew/settings/decky-opencode-lan/`.
 
 ## Scope and security
 
@@ -54,6 +59,11 @@ server running.
   away, it stops that process instead of switching networks automatically.
   It also stops if the API allows unauthenticated access, or after three
   consecutive failures to list the network or validate the API's response.
+- **Wait for the network** in **Settings** is off by default. When it is on,
+  the server keeps running for up to 20 seconds after its address disappears,
+  which helps after suspend or a brief Wi-Fi drop. It stops immediately if that
+  interface gets a different address, but the plugin cannot detect another
+  network that assigns the same one.
 - OpenCode can access files, run tools, and use the models configured in
   SteamOS. Use it only on a trusted private network: HTTP does not encrypt the
   session. The plugin does not offer remote access, tunnels, or automatic
@@ -94,6 +104,11 @@ To use a modified version of `@decky/api`, build its source under
 that local package in place of the npm dependency, and rebuild with
 `pnpm run build`. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+GitHub Actions runs these checks on every pull request and push to `main`. To
+prepare a release, update `version` in `package.json`, merge it into `main`, and
+push a matching `v<version>` tag. The workflow checks the tag and creates a
+draft release with the ZIP and checksum, ready for notes and publishing.
+
 The optional protocol smoke test uses only loopback and a temporary profile.
 It does not use the normal installation's sessions or credentials:
 
@@ -102,9 +117,10 @@ python3 tests/opencode_smoke.py /path/to/opencode
 ```
 
 **Hardware testing:** QR pairing was confirmed on a Steam Deck running
-SteamOS 3.9.10, Decky 4.0.0, and OpenCode 2.4.4. Full controller navigation,
-Android and iOS separately, configured providers, suspend and resume,
-Wi-Fi changes, and use alongside the TUI still need testing.
+SteamOS 3.9.10, Decky 4.0.0, and OpenCode 2.4.4. A brief Wi-Fi drop and
+suspend and resume were confirmed with **Wait for the network** on. Full
+controller navigation, Android and iOS separately, configured providers,
+switching between networks, and use alongside the TUI still need testing.
 
 ## References
 

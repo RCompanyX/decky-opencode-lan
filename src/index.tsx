@@ -6,7 +6,8 @@ import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef, useState } from "react";
 
 import {
-  getPairingLink, getSettings, getStatus, result, revealPassword, startServer, stopServer, updateSettings,
+  detectOpencode, getPairingLink, getSettings, getStatus, result, revealPassword, selectAddress,
+  setNetworkGrace, startServer, stopServer, updateSettings,
 } from "./api";
 import type { Pairing, Settings, State, Status } from "./api";
 import { addressKey, selectedAddress, visiblePairing } from "./panel-state.mjs";
@@ -14,10 +15,12 @@ import { addressKey, selectedAddress, visiblePairing } from "./panel-state.mjs";
 const STATE_TEXT: Record<State, string> = {
   unknown: "Unknown",
   not_installed: "OpenCode not found",
+  unverified: "Could not check OpenCode",
   unsupported: "Unsupported version",
   stopped: "Stopped",
   starting: "Starting",
   running: "Running",
+  waiting: "Waiting for the network",
   stopping: "Stopping",
   error: "Error",
 };
@@ -26,9 +29,10 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : "Could not complete the operation.";
 }
 
-function SettingsPanel({ settings, save }: {
+function SettingsPanel({ settings, save, saveNetworkGrace }: {
   settings: Settings;
   save: (binary: string, port: number) => Promise<void>;
+  saveNetworkGrace: (enabled: boolean) => void;
 }) {
   const [binary, setBinary] = useState(settings.binary);
   const [port, setPort] = useState(String(settings.port));
@@ -55,6 +59,11 @@ function SettingsPanel({ settings, save }: {
           }
         }}>Save and find OpenCode</ButtonItem>
       </PanelSectionRow>
+      <PanelSectionRow>
+        <ToggleField label="Wait for the network"
+          description="Keep OpenCode running for up to 20 s if its address disappears. Another network could reuse that address."
+          checked={settings.network_grace} disabled={saving} onChange={saveNetworkGrace} />
+      </PanelSectionRow>
     </PanelSection>
   );
 }
@@ -64,6 +73,7 @@ function Panel() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [choice, setChoice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"starting" | "stopping" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [pairing, setPairing] = useState<Pairing | null>(null);
@@ -73,7 +83,7 @@ function Panel() {
   const operation = useRef(0);
   const live = useRef(false);
   const working = useRef(false);
-  const address = selectedAddress(status?.addresses ?? [], choice);
+  const address = selectedAddress(status?.addresses ?? [], choice, status?.selected);
   const instance = status?.instance;
   const url = status?.url;
   const qr = visiblePairing(pairing, status, now);
@@ -126,11 +136,12 @@ function Panel() {
     setPassword(null);
   }, [instance, url]);
 
-  async function perform(action: () => Promise<void>) {
+  async function perform(action: () => Promise<void>, progress: typeof pending = null) {
     if (working.current) return;
     working.current = true;
     operation.current += 1;
     setBusy(true);
+    setPending(progress);
     setError(null);
     try {
       await action();
@@ -152,7 +163,10 @@ function Panel() {
         }
       }
       working.current = false;
-      if (live.current) setBusy(false);
+      if (live.current) {
+        setBusy(false);
+        setPending(null);
+      }
     }
   }
 
@@ -160,10 +174,10 @@ function Panel() {
     <>
       <PanelSection title="Local server">
         <PanelSectionRow>
-          <div role="status" aria-busy={busy}>{status ? STATE_TEXT[status.state] : "Checking the server…"}
+          <div role="status" aria-busy={busy}>{status ? STATE_TEXT[pending ?? status.state] : "Checking the server…"}
             {status?.version && ` · OpenCode ${status.version}`}</div>
         </PanelSectionRow>
-        {status?.message && <PanelSectionRow><div>{status.message}</div></PanelSectionRow>}
+        {!pending && status?.message && <PanelSectionRow><div>{status.message}</div></PanelSectionRow>}
         {!status?.managed && (
           <PanelSectionRow>
             <DropdownItem layout="below" label="Listen address" strDefaultLabel="Select a network"
@@ -172,7 +186,16 @@ function Panel() {
                 data: addressKey(item), label: `${item.interface} · ${item.ip}`,
               }))}
               selectedOption={address && addressKey(address)}
-              onChange={(item) => setChoice(String(item.data))} />
+              onChange={(item) => {
+                const key = String(item.data);
+                const next = selectedAddress(status?.addresses ?? [], key);
+                setChoice(key);
+                if (next) {
+                  result(selectAddress(next.interface, next.ip)).catch((failure) => {
+                    if (live.current) setError(message(failure));
+                  });
+                }
+              }} />
           </PanelSectionRow>
         )}
         {status && !status.managed && status.addresses.length === 0 && (
@@ -180,7 +203,7 @@ function Panel() {
         )}
         <PanelSectionRow>
           <ToggleField label="Server" description="Enable only on a trusted private network."
-            checked={status?.managed ?? false}
+            checked={pending ? pending === "starting" : status?.managed ?? false}
             disabled={busy || !status || status.state === "starting" || status.state === "stopping"
               || (!status.managed && (!address || !["stopped", "error"].includes(status.state)))}
             onChange={(checked) => void perform(async () => {
@@ -192,8 +215,16 @@ function Panel() {
               } else if (address) {
                 await result(startServer(address.interface, address.ip));
               }
-            })} />
+            }, checked ? "starting" : "stopping")} />
         </PanelSectionRow>
+        {status && ["not_installed", "unverified", "unsupported"].includes(status.state) && (
+          <PanelSectionRow>
+            <ButtonItem layout="below" disabled={busy}
+              onClick={() => void perform(async () => {
+                await result(detectOpencode());
+              })}>{busy ? "Looking for OpenCode…" : "Find OpenCode again"}</ButtonItem>
+          </PanelSectionRow>
+        )}
         {url && instance && (
           <>
             <PanelSectionRow><div>{url}</div></PanelSectionRow>
@@ -263,6 +294,9 @@ function Panel() {
       {settings && !status?.managed && <SettingsPanel settings={settings} save={(binary, port) => perform(async () => {
         await result(updateSettings(binary, port));
         if (live.current) setSettings(null);
+      })} saveNetworkGrace={(enabled) => void perform(async () => {
+        const saved = await result(setNetworkGrace(enabled));
+        if (live.current) setSettings(saved);
       })} />}
     </>
   );

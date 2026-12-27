@@ -5,12 +5,15 @@ export function addressKey(address) {
 
 /**
  * @param {{interface: string, ip: string}[]} addresses
- * @param {string | null} selection
+ * @param {string | null} selection address chosen while the panel is open
+ * @param {{interface: string, ip: string} | null} [saved] address remembered from an earlier visit
  */
-export function selectedAddress(addresses, selection) {
+export function selectedAddress(addresses, selection, saved = null) {
   if (selection !== null) {
     return addresses.find((address) => addressKey(address) === selection);
   }
+  const remembered = saved && addresses.find((address) => addressKey(address) === addressKey(saved));
+  if (remembered) return remembered;
   return addresses.length === 1 ? addresses[0] : undefined;
 }
 
