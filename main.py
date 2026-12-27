@@ -1,11 +1,14 @@
 import asyncio
 import fcntl
+import logging
 import os
 from pathlib import Path
 
 from decky_opencode_lan.server import Server
-from decky_opencode_lan.system import UserError, private_directory, user_environment
+from decky_opencode_lan.system import UserError, invalid_path, private_directory, user_environment
 
+
+logger = logging.getLogger(__name__)
 
 ACTIONS = {
     "update_settings": Server.update_settings,
@@ -22,6 +25,7 @@ class Plugin:
         self.monitor = None
         self.lock_file = None
         self.closing = False
+        self.operations = set()
         self.problem = "Starting the Decky backend."
         try:
             home, env = user_environment()
@@ -42,7 +46,9 @@ class Plugin:
                 self.monitor = asyncio.create_task(self._monitor())
         except UserError as error:
             self.problem = str(error)
-        except (OSError, ValueError, KeyError, TypeError):
+            logger.error("The backend did not start: %s", error)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            logger.error("Could not load the plugin's private data (%s).", type(error).__name__)
             self.problem = "Could not load the plugin's private data."
         if self.server is None and self.lock_file:
             self.lock_file.close()
@@ -53,21 +59,24 @@ class Plugin:
             await asyncio.sleep(2)
             try:
                 await self.server.refresh()
-            except (UserError, OSError):
+            except Exception as error:
+                message = "Could not verify the OpenCode process."
+                if self.server.message != message:
+                    logger.error("%s (%s)", message, type(error).__name__)
                 self.server.state = "error"
-                self.server.message = "Could not verify the OpenCode process."
+                self.server.message = message
 
     async def _unload(self):
+        # Never suspend here or in _uninstall. Decky 4.0.0 closes the plugin socket while
+        # unloading, and its reader then spins and starves the event loop until SIGKILL.
         self.closing = True
+        for operation in getattr(self, "operations", ()):
+            operation.cancel()
         if getattr(self, "monitor", None):
             self.monitor.cancel()
-            try:
-                await self.monitor
-            except asyncio.CancelledError:
-                pass
         try:
             if getattr(self, "server", None):
-                await self.server.stop()
+                self.server.shutdown()
         finally:
             if getattr(self, "lock_file", None):
                 self.lock_file.close()
@@ -76,6 +85,8 @@ class Plugin:
     async def _uninstall(self):
         await self._unload()
         if getattr(self, "server", None):
+            for path in (self.server.settings_path, self.server.record_path):
+                invalid_path(path).unlink(missing_ok=True)
             self.server.settings_path.unlink(missing_ok=True)
 
     async def get_status(self):
@@ -112,10 +123,19 @@ class Plugin:
             return {"ok": False, "message": "The OpenCode backend is not available."}
         if not isinstance(action, str) or action not in ACTIONS:
             return {"ok": False, "message": "Unknown action."}
+        operation = asyncio.ensure_future(ACTIONS[action](self.server, *args))
+        # Unloading cancels pending work, except a stop, which must finish.
+        if action != "stop":
+            self.operations.add(operation)
+            operation.add_done_callback(self.operations.discard)
         try:
-            value = await ACTIONS[action](self.server, *args)
-            return {"ok": True, "value": value}
+            return {"ok": True, "value": await operation}
+        except asyncio.CancelledError:
+            if not self.closing:
+                raise
+            return {"ok": False, "message": "The plugin is closing."}
         except UserError as error:
             return {"ok": False, "message": str(error)}
-        except (OSError, TimeoutError, TypeError, ValueError):
+        except (OSError, TimeoutError, TypeError, ValueError) as error:
+            logger.error("The %s operation failed (%s).", action, type(error).__name__)
             return {"ok": False, "message": "Could not complete the operation. Check your network and OpenCode."}

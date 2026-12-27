@@ -4,9 +4,11 @@ import json
 import os
 import pwd
 import re
+import select
 import signal
 import socket
 import tempfile
+import time
 from pathlib import Path
 from typing import NamedTuple
 
@@ -26,6 +28,16 @@ class Address(NamedTuple):
     ip: str
 
 
+def child_environment():
+    """Drop the library path that Decky's PyInstaller bundle sets for itself."""
+    env = os.environ.copy()
+    original = env.pop("LD_LIBRARY_PATH_ORIG", None)
+    env.pop("LD_LIBRARY_PATH", None)
+    if original:
+        env["LD_LIBRARY_PATH"] = original
+    return env
+
+
 def user_environment():
     uid = os.geteuid()
     account = pwd.getpwuid(uid)
@@ -33,7 +45,7 @@ def user_environment():
     if uid == 0 or account.pw_name != expected_user:
         raise UserError("Decky must run the backend as its SteamOS user, without root privileges.")
     home = Path(os.environ.get("DECKY_USER_HOME", account.pw_dir))
-    env = os.environ.copy()
+    env = child_environment()
     env.update(HOME=str(home), USER=account.pw_name, LOGNAME=account.pw_name)
     env["PATH"] = os.pathsep.join(map(str, (
         home / ".opencode/bin", home / ".local/bin", "/usr/local/bin", "/usr/bin", "/bin",
@@ -57,7 +69,7 @@ def find_binary(configured, home):
 
 async def capture(args, *, cwd=None, env=None):
     process = await asyncio.create_subprocess_exec(
-        *args, cwd=cwd, env=env, stdin=asyncio.subprocess.DEVNULL,
+        *args, cwd=cwd, env=child_environment() if env is None else env, stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
     )
     try:
@@ -140,6 +152,15 @@ def write_json(path, value):
         Path(temporary).unlink(missing_ok=True)
 
 
+def set_aside(path):
+    """Keep a damaged private file for inspection without loading it again."""
+    os.replace(path, invalid_path(path))
+
+
+def invalid_path(path):
+    return path.with_name(f"{path.name}.invalid")
+
+
 def free_port(host, port=0):
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
@@ -167,6 +188,54 @@ def process_identity(pid):
         }
     except (FileNotFoundError, ProcessLookupError):
         return None
+
+
+def child_pids():
+    """List direct children, including any that asyncio is still setting up."""
+    pids = set()
+    for path in Path("/proc/self/task").glob("*/children"):
+        try:
+            pids.update(map(int, path.read_text().split()))
+        except (FileNotFoundError, ProcessLookupError):
+            pass
+    return pids
+
+
+def stop_processes_blocking(targets):
+    """Stop {pid: identity} without yielding to the event loop; return whether all exited."""
+    handles = []
+    try:
+        for pid, identity in targets.items():
+            try:
+                handle = os.pidfd_open(pid)
+            except ProcessLookupError:
+                continue
+            if identity is None or process_identity(pid) != identity:
+                os.close(handle)
+            else:
+                handles.append(handle)
+        # Stay within the five seconds Decky allows before killing the backend.
+        for number, seconds in ((signal.SIGTERM, 3), (signal.SIGKILL, 1)):
+            for handle in handles:
+                try:
+                    signal.pidfd_send_signal(handle, number)
+                except ProcessLookupError:
+                    pass
+            deadline = time.monotonic() + seconds
+            while handles:
+                poller = select.poll()
+                for handle in handles:
+                    poller.register(handle, select.POLLIN)
+                exited = poller.poll(max(0, deadline - time.monotonic()) * 1000)
+                if not exited:
+                    break
+                for handle, _ in exited:
+                    handles.remove(handle)
+                    os.close(handle)
+        return not handles
+    finally:
+        for handle in handles:
+            os.close(handle)
 
 
 async def stop_process(pid, identity):

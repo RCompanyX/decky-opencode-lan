@@ -25,8 +25,10 @@ server running.
 
 ## Installation and use
 
-1. Build the ZIP using the steps below, or get a copy from someone who built
-   it. Verify the archive against the accompanying `.sha256` file.
+1. Download the ZIP and its `.sha256` file from
+   [GitHub Releases](https://github.com/RCompanyX/decky-opencode-lan/releases),
+   or build them using the steps below. Verify the archive with
+   `sha256sum -c <file>.sha256`.
 2. If your version of Decky offers installation from a URL, use a download
    URL accessible only from your trusted network. If it supports manual
    deployment, extract the ZIP and copy the entire `decky-opencode-lan`
@@ -50,6 +52,8 @@ server running.
   loopback and then on the LAN instance. It does not reconfigure the shared
   TUI service and stops only its own process. If the selected address goes
   away, it stops that process instead of switching networks automatically.
+  It also stops if the API allows unauthenticated access, or after three
+  consecutive failures to list the network or validate the API's response.
 - OpenCode can access files, run tools, and use the models configured in
   SteamOS. Use it only on a trusted private network: HTTP does not encrypt the
   session. The plugin does not offer remote access, tunnels, or automatic
@@ -58,9 +62,19 @@ server running.
   the browser session is separate. Hiding the QR code or generating a new one
   does not revoke a link that has already been issued. The dedicated server
   gets a new password on each start. The password is stored in a private
-  recovery file only while the server is running.
+  recovery file only while the server is running. If that file is damaged, the
+  plugin keeps it as `server.json.invalid` in its private data directory
+  until you uninstall the plugin.
 - OpenCode V1 is not supported. Manual web sign-in is available for V2
   versions without compatible pairing.
+
+## Troubleshooting
+
+The plugin logs state changes and errors to Decky's log directory for this
+plugin (usually `~/homebrew/logs/decky-opencode-lan/`). It does not log
+passwords, pairing codes, or OpenCode's output. If saved settings are damaged,
+the plugin sets them aside as `settings.json.invalid`, restores the defaults,
+and shows a notice.
 
 ## Build and test
 

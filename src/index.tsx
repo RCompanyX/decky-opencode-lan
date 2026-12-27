@@ -65,6 +65,7 @@ function Panel() {
   const [choice, setChoice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
   const [pairing, setPairing] = useState<Pairing | null>(null);
   const [manual, setManual] = useState<string | null>(null);
   const [password, setPassword] = useState<{ value: string; instance: string } | null>(null);
@@ -89,12 +90,13 @@ function Panel() {
           const current = await getStatus();
           if (!disposed && !working.current && generation === operation.current) {
             setStatus(current);
+            setOffline(false);
           }
         }
       } catch {
         if (!disposed && generation === operation.current) {
           setStatus(null);
-          setError("Lost connection to the Decky backend.");
+          setOffline(true);
         }
       } finally {
         if (!disposed) timer = setTimeout(poll, 2000);
@@ -138,9 +140,15 @@ function Panel() {
       if (live.current) {
         try {
           const current = await getStatus();
-          if (live.current) setStatus(current);
+          if (live.current) {
+            setStatus(current);
+            setOffline(false);
+          }
         } catch {
-          if (live.current) setStatus(null);
+          if (live.current) {
+            setStatus(null);
+            setOffline(true);
+          }
         }
       }
       working.current = false;
@@ -239,6 +247,9 @@ function Panel() {
               </>
             )}
           </>
+        )}
+        {offline && (
+          <PanelSectionRow><div role="alert">Lost connection to the Decky backend.</div></PanelSectionRow>
         )}
         {error && <PanelSectionRow><div role="alert">{error}</div></PanelSectionRow>}
         <PanelSectionRow>
