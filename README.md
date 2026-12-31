@@ -118,9 +118,10 @@ python3 tests/opencode_smoke.py /path/to/opencode
 
 **Hardware testing:** QR pairing was confirmed on a Steam Deck running
 SteamOS 3.9.10, Decky 4.0.0, and OpenCode 2.4.4. A brief Wi-Fi drop and
-suspend and resume were confirmed with **Wait for the network** on. Full
-controller navigation, Android and iOS separately, configured providers,
-switching between networks, and use alongside the TUI still need testing.
+suspend and resume were confirmed with **Wait for the network** on. The plugin
+has also been validated with OpenCode 2.7.0. Full controller navigation,
+Android and iOS separately, configured providers, switching between networks,
+and use alongside the TUI still need testing.
 
 ## References
 
