@@ -1,6 +1,6 @@
 import { definePlugin, useQuickAccessVisible } from "@decky/api";
 import {
-  ButtonItem, DropdownItem, PanelSection, PanelSectionRow, TextField, ToggleField,
+  ButtonItem, DropdownItem, Navigation, PanelSection, PanelSectionRow, TextField, ToggleField,
 } from "@decky/ui";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef, useState } from "react";
@@ -27,6 +27,25 @@ const STATE_TEXT: Record<State, string> = {
 
 function message(error: unknown) {
   return error instanceof Error ? error.message : "Could not complete the operation.";
+}
+
+function GitHubButton() {
+  return (
+    <PanelSectionRow>
+      <ButtonItem layout="below" bottomSeparator="none" onClick={() => {
+        Navigation.NavigateToExternalWeb("https://github.com/RCompanyX/decky-opencode-lan");
+        Navigation.CloseSideMenus();
+      }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+          <svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 16 16"
+            fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M7 3H3v10h10V9M10 2h4v4M14 2 7 9" />
+          </svg>
+          View on GitHub
+        </span>
+      </ButtonItem>
+    </PanelSectionRow>
+  );
 }
 
 function SettingsPanel({ settings, save, saveNetworkGrace }: {
@@ -64,6 +83,7 @@ function SettingsPanel({ settings, save, saveNetworkGrace }: {
           description="Keep OpenCode running for up to 20 s if its address disappears. Another network could reuse that address."
           checked={settings.network_grace} disabled={saving} onChange={saveNetworkGrace} />
       </PanelSectionRow>
+      <GitHubButton />
     </PanelSection>
   );
 }
@@ -290,6 +310,7 @@ function Panel() {
               if (live.current) setSettings(next);
             })}>{settings ? "Close settings" : "Settings"}</ButtonItem>
         </PanelSectionRow>
+        {(!settings || status?.managed) && <GitHubButton />}
       </PanelSection>
       {settings && !status?.managed && <SettingsPanel settings={settings} save={(binary, port) => perform(async () => {
         await result(updateSettings(binary, port));
